@@ -3,6 +3,8 @@ const CART_KEY = "globalSnackCart";
 // Add your deployed Google Apps Script Web App URL here after setup.
 const GOOGLE_SHEETS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxkJVuqA7VxnUPyHfvU6PKt5drix-hd1xO8Kh-LoYAM1CABE6HZYavsNCqj3t-PXjk4/exec";
 let products = [];
+const PRODUCTS_PER_PAGE = 24;
+let visibleProductCount = PRODUCTS_PER_PAGE;
 let cart = {};
 try {
   const savedCart = JSON.parse(localStorage.getItem(CART_KEY) || "{}");
@@ -99,7 +101,7 @@ function applyShowcaseCategory(index) {
   const exact=unique(products.map(p=>p.category)).find(c=>c.toLowerCase()===config.title.toLowerCase());
   $("categoryFilter").value=exact||""; $("brandFilter").value="";
   $("searchInput").value=exact?"":config.terms[0];
-  render(); $("catalogue").scrollIntoView({behavior:"smooth"});
+  render(true); $("catalogue").scrollIntoView({behavior:"smooth"});
 }
 
 function categoriesAndBrands() {
@@ -167,10 +169,21 @@ function closeProductModal() {
   $("productModal").classList.add("hidden"); $("productModal").setAttribute("aria-hidden","true");
   document.body.classList.remove("drawer-open");
 }
-function render() {
+function render(resetVisibleCount = false) {
+  if (resetVisibleCount) visibleProductCount = PRODUCTS_PER_PAGE;
   const filtered = getFilteredProducts();
-  $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "product" : "products"}`;
-  $("productGrid").innerHTML = filtered.map(productCard).join("");
+  const visible = filtered.slice(0, visibleProductCount);
+  $("resultCount").textContent = filtered.length
+    ? `Showing ${visible.length} of ${filtered.length} products`
+    : "0 products";
+  $("productGrid").innerHTML = visible.map(productCard).join("");
+  const loadMore = $("loadMoreProducts");
+  if (loadMore) {
+    const remaining = Math.max(0, filtered.length - visible.length);
+    loadMore.classList.toggle("hidden", remaining === 0);
+    $("loadMoreCount").textContent = remaining.toLocaleString();
+    $("loadMoreProducts").setAttribute("aria-label", `Load more products; ${remaining} remaining`);
+  }
   $("emptyState").classList.toggle("hidden", filtered.length !== 0);
   const cat = $("categoryFilter").value;
   $("categoryPills").querySelectorAll(".category-pill").forEach(button => button.classList.toggle("active", button.dataset.category === cat));
@@ -185,9 +198,9 @@ function renderCart() {
     return `<div class="cart-item"><div class="cart-thumb">${p.image?`<img src="${esc(p.image)}" alt="" loading="lazy" onerror="this.remove()">`:'🍫'}</div><div class="cart-item-info"><span class="cart-item-brand">${esc(p.brand || "GLOBAL SNACK")}</span><strong>${esc(p.name)}</strong><button class="remove-item" data-remove="${esc(id)}">Remove</button></div><div class="cart-qty"><button data-cart-qty="${esc(id)}" data-delta="-1" aria-label="Decrease quantity">−</button><input data-cart-input="${esc(id)}" inputmode="numeric" value="${qty}" aria-label="Quantity"><button data-cart-qty="${esc(id)}" data-delta="1" aria-label="Increase quantity">+</button></div></div>`;
   }).join("");
 }
-function applyBrand(brand) { $("brandFilter").value = brand; $("categoryFilter").value = ""; $("searchInput").value = ""; render(); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
+function applyBrand(brand) { $("brandFilter").value = brand; $("categoryFilter").value = ""; $("searchInput").value = ""; render(true); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
 function applyCategory(category) { $("categoryFilter").value = category; $("brandFilter").value = ""; $("searchInput").value = ""; render(); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
-function resetFilters() { $("searchInput").value=""; $("categoryFilter").value=""; $("brandFilter").value=""; $("sortFilter").value="featured"; render(); }
+function resetFilters() { $("searchInput").value=""; $("categoryFilter").value=""; $("brandFilter").value=""; $("sortFilter").value="featured"; render(true); }
 function productShareUrl(p) {
   const url = new URL(window.location.href);
   url.hash = `product=${encodeURIComponent(p.id)}`;
@@ -243,8 +256,9 @@ $("categoryPills").addEventListener("click", event => { const pill=event.target.
 $("menuCategories").addEventListener("click", event => { const button=event.target.closest("[data-menu-category]"); if(button) applyCategory(button.dataset.menuCategory); });
 $("menuBrands").addEventListener("click", event => { const button=event.target.closest("[data-menu-brand]"); if(button) applyBrand(button.dataset.menuBrand); });
 $("menuDrawer").addEventListener("click", event => { if(event.target.closest("[data-menu-close]")) closeDrawer(); });
-["searchInput","categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener(id==="searchInput"?"input":"change",render));
+["searchInput","categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener(id==="searchInput"?"input":"change",()=>render(true)));
 $("clearFilters").onclick=$("emptyReset").onclick=resetFilters;
+$("loadMoreProducts").addEventListener("click",()=>{ visibleProductCount += PRODUCTS_PER_PAGE; render(); });
 $("menuOpen").addEventListener("click", event => { event.preventDefault(); openDrawer("menu"); });
 $("menuClose").addEventListener("click", event => { event.preventDefault(); closeDrawer(); });
 $("cartOpen").addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); openDrawer("cart"); });
@@ -266,7 +280,7 @@ async function init() {
     const response=await fetch("data/products.json",{cache:"no-store"}); if(!response.ok) throw new Error(`Product data returned ${response.status}`);
     const all=await response.json(); products=all.filter(p=>p.active===true);
     if(all.length && products.length===0){$("notice").classList.remove("hidden");$("notice").textContent=`${all.length} products are in the catalogue file. Products appear here after active is set to true.`;}
-    categoriesAndBrands(); render(); renderCart(); updateCartCount(); openProductFromHash();
+    categoriesAndBrands(); render(true); renderCart(); updateCartCount(); openProductFromHash();
   } catch(error) { $("resultCount").textContent="Catalogue unavailable"; $("notice").classList.remove("hidden"); $("notice").textContent="We could not load the product catalogue. Please check that data/products.json is present and valid."; console.error(error); }
 }
 $("categoryBanners").addEventListener("click", event=>{const card=event.target.closest("[data-category-showcase]");if(card)applyShowcaseCategory(Number(card.dataset.categoryShowcase));});
