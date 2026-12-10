@@ -277,3 +277,8 @@ body{background:var(--paper);color:var(--espresso)}
 .hero-search-box input::placeholder{color:#9a8c7e}
 .hero-search-box>span{font-size:27px}
 @media(max-width:700px){.hero-search{margin-top:20px}.hero-search-box{height:48px}.hero-search-box input{font-size:12px}}
+
+/* Hero brand poster: show each complete product pack without cropping */
+.hero-poster-grid .poster-image-wrap{width:100%;height:calc(100% - 31px);min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 10px;overflow:hidden;box-sizing:border-box}
+.hero-poster-grid .poster-product img{display:block;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center center!important;padding:0!important;transform:none!important;mix-blend-mode:multiply}
+.hero-poster-grid .poster-product:hover img{transform:none!important}
