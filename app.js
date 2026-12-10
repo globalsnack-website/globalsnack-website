@@ -169,6 +169,8 @@ function productCard(p) {
 }
 function openProductModal(id) {
   const p = productById(id); if (!p) return;
+  const modal = $("productModal");
+  if (modal.parentElement !== document.body) document.body.appendChild(modal);
   const current = Number(cart[p.id]) || 0;
   const related = products.filter(item => item.id !== p.id && ((p.brand && canonicalBrand(item.brand) === canonicalBrand(p.brand)) || (p.category && item.category === p.category))).slice(0,8);
   $("modalContent").innerHTML = `<div class="modal-product">
@@ -306,12 +308,18 @@ function renderHeroSearchResults(){
   host.innerHTML=matches.length? '<div class="hero-search-results-head"><div><strong>'+heading+'</strong><small>'+intro+'</small></div><span>'+matches.length+(matches.length===12?"+":"")+' results</span></div><div class="hero-search-results-grid">'+matches.map(p=>'<button type="button" class="hero-search-result" data-open-product="'+esc(p.id)+'"><span class="hero-search-result-image">'+(p.image?'<img src="'+esc(optimisedImageUrl(p.image,220))+'" alt="" loading="lazy" onerror="this.remove()">':"🍫")+'</span><span class="hero-search-result-copy"><small>'+esc(p.brand||p.category||"GLOBAL SNACK")+'</small><strong>'+esc(p.name)+'</strong><em>View product ↗</em></span></button>').join("")+'</div>' : '<div class="hero-search-no-results"><strong>No close match yet.</strong><br>Try a shorter product name or check one word in your search.</div>';
   host.classList.remove("hidden");
 }
-$("searchInput").addEventListener("input",()=>{renderHeroSearchResults();render(true);});
+$("searchInput").addEventListener("input",renderHeroSearchResults);
 $("searchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();const first=$("heroSearchResults").querySelector("[data-open-product]");if(first){openProductModal(first.dataset.openProduct);$("heroSearchResults").classList.add("hidden");}}if(event.key==="Escape")$("heroSearchResults").classList.add("hidden");});
 ["categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener("change",()=>render(true)));
-document.addEventListener("click",event=>{
+$("heroSearchResults").addEventListener("click",event=>{
   const productLink=event.target.closest("[data-open-product]");
-  if(productLink){openProductModal(productLink.dataset.openProduct);return;}
+  if(!productLink) return;
+  event.preventDefault();
+  event.stopPropagation();
+  $("heroSearchResults").classList.add("hidden");
+  openProductModal(productLink.dataset.openProduct);
+});
+document.addEventListener("click",event=>{
   if(!event.target.closest(".hero-search")) $("heroSearchResults")?.classList.add("hidden");
 });
 $("clearFilters").onclick=$("emptyReset").onclick=resetFilters;
