@@ -308,3 +308,15 @@ body{background:var(--paper);color:var(--espresso)}
 .similar-product-card strong{font-size:10px;line-height:1.35}
 .similar-products-empty{font-size:11px;color:#8b7768}
 @media(max-width:650px){.hero-search-results{max-height:55vh}.hero-search-results-grid{grid-template-columns:1fr}.hero-search-result-image{width:50px;height:50px;flex-basis:50px}.similar-products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.similar-product-image{height:90px}}
+
+/* Search results stay in normal page flow: no overlap or clipping */
+.hero{overflow:visible}
+.hero-search{position:relative;z-index:30}
+.hero-search-results{position:relative;top:auto;left:auto;right:auto;width:100%;max-height:min(58vh,480px);overflow-y:auto;overflow-x:hidden;margin-top:10px;background:#fffdf8;border:1px solid #dfc9ad;border-radius:8px;box-shadow:0 12px 32px #160b0835;padding:12px;color:#28140e;overscroll-behavior:contain}
+.hero-search-results-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:2px 3px 10px;font-size:11px}
+.hero-search-results-head>div{display:flex;flex-direction:column;gap:3px}
+.hero-search-results-head small{font-size:9px;font-weight:400;color:#8b7768}
+.hero-search-results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hero-search-result{min-height:76px}
+.hero-search-result-copy strong{overflow-wrap:anywhere}
+@media(max-width:700px){.hero{grid-template-columns:1fr;min-height:0;padding:64px 6% 44px;gap:28px}.hero-search{width:100%;max-width:none}.hero-search-results{max-height:52vh;padding:9px}.hero-search-results-grid{grid-template-columns:1fr}.hero-search-result{min-height:68px}}
