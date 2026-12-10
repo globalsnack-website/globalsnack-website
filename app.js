@@ -3,6 +3,25 @@ const CART_KEY = "globalSnackCart";
 // Add your deployed Google Apps Script Web App URL here after setup.
 const GOOGLE_SHEETS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxkJVuqA7VxnUPyHfvU6PKt5drix-hd1xO8Kh-LoYAM1CABE6HZYavsNCqj3t-PXjk4/exec";
 let products = [];
+const PRODUCTS_PER_PAGE = 24;
+let visibleProductCount = PRODUCTS_PER_PAGE;
+
+function optimisedImageUrl(source, width = 420) {
+  if (!source) return "";
+  try {
+    const url = new URL(source, window.location.href);
+    const host = url.hostname.toLowerCase();
+    const safeWidth = Math.max(160, Math.min(900, Number(width) || 420));
+    if (host.includes("shopify") || host.endsWith("chocoliz.com") || host.endsWith("luckystore.in") || host.endsWith("cococart.in")) {
+      url.searchParams.set("width", String(safeWidth));
+      url.searchParams.set("quality", "72");
+    } else if (host === "static.wixstatic.com") {
+      url.pathname = url.pathname.replace(/\/v1\/(?:fit|fill)\/w_\d+,h_\d+,q_\d+\//, `/v1/fit/w_${safeWidth},h_${safeWidth},q_72/`);
+    }
+    return url.href;
+  } catch { return source; }
+}
+
 let cart = {};
 try {
   const savedCart = JSON.parse(localStorage.getItem(CART_KEY) || "{}");
@@ -89,7 +108,7 @@ function renderCategoryBanners() {
   host.innerHTML = CATEGORY_SHOWCASE.map((config, index) => {
     const matches = products.filter(p => categoryMatches(p, config));
     const photos = matches.filter(p => p.image).slice(0,4);
-    const collage = photos.length ? photos.map((p,i)=>`<span class="category-photo category-photo-${i+1}"><img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.classList.add('photo-missing');this.remove()"></span>`).join("") : `<span class="category-photo-empty"><span>GLOBAL SNACK</span><small>${esc(config.title.toUpperCase())}</small></span>`;
+    const collage = photos.length ? photos.map((p,i)=>`<span class="category-photo category-photo-${i+1}"><img src="${esc(optimisedImageUrl(p.image, 420))}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.classList.add('photo-missing');this.remove()"></span>`).join("") : `<span class="category-photo-empty"><span>GLOBAL SNACK</span><small>${esc(config.title.toUpperCase())}</small></span>`;
     return `<button class="category-banner category-banner-${index+1}" type="button" data-category-showcase="${index}" aria-label="Explore ${esc(config.title)}"><span class="category-banner-copy"><span class="category-index">0${index+1} / CATEGORY</span><strong>${esc(config.title)}</strong><small>${esc(config.subtitle)}</small><span class="category-banner-cta">EXPLORE COLLECTION <b>↗</b></span></span><span class="category-banner-collage">${collage}</span><span class="category-banner-count">${matches.length} ${matches.length===1?'PRODUCT':'PRODUCTS'}</span></button>`;
   }).join("");
   $("categoryDots").innerHTML = CATEGORY_SHOWCASE.map((_,i)=>`<button class="category-dot ${i===0?'active':''}" data-category-dot="${i}" aria-label="Go to category ${i+1}"></button>`).join("");
@@ -99,7 +118,7 @@ function applyShowcaseCategory(index) {
   const exact=unique(products.map(p=>p.category)).find(c=>c.toLowerCase()===config.title.toLowerCase());
   $("categoryFilter").value=exact||""; $("brandFilter").value="";
   $("searchInput").value=exact?"":config.terms[0];
-  render(); $("catalogue").scrollIntoView({behavior:"smooth"});
+  render(true); $("catalogue").scrollIntoView({behavior:"smooth"});
 }
 
 function categoriesAndBrands() {
@@ -126,7 +145,7 @@ function renderHeroPoster(brandGroups) {
   const preferred = ["Cadbury", "Ferrero", "Hershey's", "Lindt", "Toblerone", "Milka"];
   const ordered = [...preferred.map(name => brandGroups.find(group => group.name.toLowerCase() === name.toLowerCase())).filter(Boolean), ...brandGroups.filter(group => !preferred.some(name => group.name.toLowerCase() === name.toLowerCase()))];
   const picks = ordered.map(group => group.items.find(p => p.image) || group.items[0]).filter(Boolean).slice(0,6);
-  $("heroPoster").innerHTML = picks.length ? picks.map((p,i) => `<button type="button" class="poster-product poster-product-${i+1}" data-poster-brand="${esc(canonicalBrand(p.brand))}" aria-label="Browse ${esc(canonicalBrand(p.brand))}"><span class="poster-image-wrap">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.closest('.poster-product').classList.add('poster-image-error');this.remove()">` : ''}</span><span class="poster-brand-name">${esc(canonicalBrand(p.brand))}</span></button>`).join("") : '<div class="poster-fallback">ACTIVATE YOUR APPROVED PRODUCTS<br>TO SHOW YOUR REAL BRANDS HERE</div>';
+  $("heroPoster").innerHTML = picks.length ? picks.map((p,i) => `<button type="button" class="poster-product poster-product-${i+1}" data-poster-brand="${esc(canonicalBrand(p.brand))}" aria-label="Browse ${esc(canonicalBrand(p.brand))}"><span class="poster-image-wrap">${p.image ? `<img src="${esc(optimisedImageUrl(p.image, 420))}" alt="${esc(p.name)}" loading="lazy" onerror="this.closest('.poster-product').classList.add('poster-image-error');this.remove()">` : ''}</span><span class="poster-brand-name">${esc(canonicalBrand(p.brand))}</span></button>`).join("") : '<div class="poster-fallback">ACTIVATE YOUR APPROVED PRODUCTS<br>TO SHOW YOUR REAL BRANDS HERE</div>';
 }
 function getFilteredProducts() {
   const query = $("searchInput").value.toLowerCase().trim();
@@ -140,7 +159,7 @@ function getFilteredProducts() {
 }
 function productCard(p) {
   const qty = Number(cart[p.id]) || 0;
-  const img = p.image ? `<img loading="lazy" src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.closest('.product-image').classList.add('image-error');this.remove()">` : '';
+  const img = p.image ? `<img loading="lazy" src="${esc(optimisedImageUrl(p.image, 420))}" alt="${esc(p.name)}" onerror="this.closest('.product-image').classList.add('image-error');this.remove()">` : '';
   return `<article class="product-card" data-product-card="${esc(p.id)}">
     <div class="product-image">${img}<span class="image-corner">GLOBAL SNACK</span><button class="quick-add" data-quick-add="${esc(p.id)}" aria-label="Add one ${esc(p.name)} to enquiry">+</button></div>
     <div class="product-info"><div class="product-brand">${esc(p.brand || p.category || "GLOBAL SNACK")}</div><h3>${esc(p.name)}</h3><p class="product-desc">${esc(p.description || "Discover this imported treat. Contact us for product details.")}</p>
@@ -152,7 +171,7 @@ function openProductModal(id) {
   const p = productById(id); if (!p) return;
   const current = Number(cart[p.id]) || 0;
   $("modalContent").innerHTML = `<div class="modal-product">
-    <div class="modal-product-image">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.remove()">` : '<span>🍫</span>'}</div>
+    <div class="modal-product-image">${p.image ? `<img src="${esc(optimisedImageUrl(p.image, 420))}" alt="${esc(p.name)}" onerror="this.remove()">` : '<span>🍫</span>'}</div>
     <div class="modal-product-copy">
       <div class="modal-product-brand">${esc(p.brand || "GLOBAL SNACK")}</div>
       <h2 id="modalTitle">${esc(p.name)}</h2>
@@ -167,10 +186,18 @@ function closeProductModal() {
   $("productModal").classList.add("hidden"); $("productModal").setAttribute("aria-hidden","true");
   document.body.classList.remove("drawer-open");
 }
-function render() {
+function render(resetVisibleCount = false) {
+  if (resetVisibleCount) visibleProductCount = PRODUCTS_PER_PAGE;
   const filtered = getFilteredProducts();
-  $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "product" : "products"}`;
-  $("productGrid").innerHTML = filtered.map(productCard).join("");
+  const visible = filtered.slice(0, visibleProductCount);
+  $("resultCount").textContent = filtered.length ? `Showing ${visible.length} of ${filtered.length} products` : "0 products";
+  $("productGrid").innerHTML = visible.map(productCard).join("");
+  const loadMore = $("loadMoreProducts");
+  if (loadMore) {
+    const remaining = Math.max(0, filtered.length - visible.length);
+    loadMore.classList.toggle("hidden", remaining === 0);
+    $("loadMoreCount").textContent = remaining.toLocaleString();
+  }
   $("emptyState").classList.toggle("hidden", filtered.length !== 0);
   const cat = $("categoryFilter").value;
   $("categoryPills").querySelectorAll(".category-pill").forEach(button => button.classList.toggle("active", button.dataset.category === cat));
@@ -182,12 +209,12 @@ function renderCart() {
   $("cartEmpty").classList.toggle("hidden", entries.length > 0);
   $("cartItems").innerHTML = entries.map(([id,qty]) => {
     const p = productById(id);
-    return `<div class="cart-item"><div class="cart-thumb">${p.image?`<img src="${esc(p.image)}" alt="" loading="lazy" onerror="this.remove()">`:'🍫'}</div><div class="cart-item-info"><span class="cart-item-brand">${esc(p.brand || "GLOBAL SNACK")}</span><strong>${esc(p.name)}</strong><button class="remove-item" data-remove="${esc(id)}">Remove</button></div><div class="cart-qty"><button data-cart-qty="${esc(id)}" data-delta="-1" aria-label="Decrease quantity">−</button><input data-cart-input="${esc(id)}" inputmode="numeric" value="${qty}" aria-label="Quantity"><button data-cart-qty="${esc(id)}" data-delta="1" aria-label="Increase quantity">+</button></div></div>`;
+    return `<div class="cart-item"><div class="cart-thumb">${p.image?`<img src="${esc(optimisedImageUrl(p.image, 420))}" alt="" loading="lazy" onerror="this.remove()">`:'🍫'}</div><div class="cart-item-info"><span class="cart-item-brand">${esc(p.brand || "GLOBAL SNACK")}</span><strong>${esc(p.name)}</strong><button class="remove-item" data-remove="${esc(id)}">Remove</button></div><div class="cart-qty"><button data-cart-qty="${esc(id)}" data-delta="-1" aria-label="Decrease quantity">−</button><input data-cart-input="${esc(id)}" inputmode="numeric" value="${qty}" aria-label="Quantity"><button data-cart-qty="${esc(id)}" data-delta="1" aria-label="Increase quantity">+</button></div></div>`;
   }).join("");
 }
-function applyBrand(brand) { $("brandFilter").value = brand; $("categoryFilter").value = ""; $("searchInput").value = ""; render(); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
-function applyCategory(category) { $("categoryFilter").value = category; $("brandFilter").value = ""; $("searchInput").value = ""; render(); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
-function resetFilters() { $("searchInput").value=""; $("categoryFilter").value=""; $("brandFilter").value=""; $("sortFilter").value="featured"; render(); }
+function applyBrand(brand) { $("brandFilter").value = brand; $("categoryFilter").value = ""; $("searchInput").value = ""; render(true); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
+function applyCategory(category) { $("categoryFilter").value = category; $("brandFilter").value = ""; $("searchInput").value = ""; render(true); closeDrawer(); document.getElementById("catalogue").scrollIntoView({behavior:"smooth"}); }
+function resetFilters() { $("searchInput").value=""; $("categoryFilter").value=""; $("brandFilter").value=""; $("sortFilter").value="featured"; render(true); }
 function productShareUrl(p) {
   const url = new URL(window.location.href);
   url.hash = `product=${encodeURIComponent(p.id)}`;
@@ -217,6 +244,8 @@ function sendWhatsApp() {
   saveEnquiryToGoogleSheet(payload).then(result=>{if(!result.configured)showToast("WhatsApp opened. Google Sheets saving needs setup.");else if(result.failed)showToast("WhatsApp opened; online enquiry save may have failed.");else showToast("WhatsApp opened and enquiry submitted for saving.");});
 }
 
+$("loadMoreProducts").addEventListener("click",()=>{ visibleProductCount += PRODUCTS_PER_PAGE; render(); });
+
 $("productGrid").addEventListener("click", event => {
   const step=event.target.closest("[data-card-qty]");
   const quick=event.target.closest("[data-quick-add]");
@@ -243,7 +272,7 @@ $("categoryPills").addEventListener("click", event => { const pill=event.target.
 $("menuCategories").addEventListener("click", event => { const button=event.target.closest("[data-menu-category]"); if(button) applyCategory(button.dataset.menuCategory); });
 $("menuBrands").addEventListener("click", event => { const button=event.target.closest("[data-menu-brand]"); if(button) applyBrand(button.dataset.menuBrand); });
 $("menuDrawer").addEventListener("click", event => { if(event.target.closest("[data-menu-close]")) closeDrawer(); });
-["searchInput","categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener(id==="searchInput"?"input":"change",render));
+["searchInput","categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener(id==="searchInput"?"input":"change",()=>render(true)));
 $("clearFilters").onclick=$("emptyReset").onclick=resetFilters;
 $("menuOpen").addEventListener("click", event => { event.preventDefault(); openDrawer("menu"); });
 $("menuClose").addEventListener("click", event => { event.preventDefault(); closeDrawer(); });
@@ -266,7 +295,7 @@ async function init() {
     const response=await fetch("data/products.json",{cache:"no-store"}); if(!response.ok) throw new Error(`Product data returned ${response.status}`);
     const all=await response.json(); products=all.filter(p=>p.active===true);
     if(all.length && products.length===0){$("notice").classList.remove("hidden");$("notice").textContent=`${all.length} products are in the catalogue file. Products appear here after active is set to true.`;}
-    categoriesAndBrands(); render(); renderCart(); updateCartCount(); openProductFromHash();
+    categoriesAndBrands(); render(true); renderCart(); updateCartCount(); openProductFromHash();
   } catch(error) { $("resultCount").textContent="Catalogue unavailable"; $("notice").classList.remove("hidden"); $("notice").textContent="We could not load the product catalogue. Please check that data/products.json is present and valid."; console.error(error); }
 }
 $("categoryBanners").addEventListener("click", event=>{const card=event.target.closest("[data-category-showcase]");if(card)applyShowcaseCategory(Number(card.dataset.categoryShowcase));});
