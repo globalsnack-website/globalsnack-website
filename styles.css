@@ -379,3 +379,11 @@ body.drawer-open{overflow:hidden !important}
   #productModal .modal-product-image{min-height:230px !important;height:34vh !important;padding:18px !important}
   #productModal .modal-product-copy{padding:24px 22px !important}
 }
+
+
+/* Reliable product detail overlay: modal is moved to body by app.js */
+#productModal.product-modal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid;place-items:center;padding:12px;isolation:isolate}
+#productModal.product-modal.hidden{display:none!important}
+#productModal .modal-backdrop{position:absolute;inset:0;z-index:0}
+#productModal .modal-panel{position:relative;z-index:1;width:min(900px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;background:var(--paper,#fffaf2)}
+@media(max-width:650px){#productModal .modal-panel{width:100%;max-height:calc(100dvh - 24px)}#productModal .modal-product{grid-template-columns:1fr;min-height:0}#productModal .modal-product-image{height:32vh;min-height:210px;padding:16px}#productModal .modal-product-copy{padding:22px}}
