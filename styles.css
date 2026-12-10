@@ -261,3 +261,10 @@ body{background:var(--paper);color:var(--espresso)}
  .quantity-control.live-quantity button{width:32px;min-width:32px;height:30px;font-size:18px}
  .quantity-control.live-quantity output{min-width:36px;height:30px;font-size:12px}
 }
+
+/* Faster catalogue browsing: show 24 products at a time */
+.load-more-wrap{display:flex;flex-direction:column;align-items:center;gap:9px;padding:26px 0 8px}
+.load-more-button{display:inline-flex;align-items:center;justify-content:center;gap:14px;min-width:210px;min-height:46px;padding:0 22px;border:1px solid var(--espresso);border-radius:3px;background:var(--espresso);color:#fff5e9;font-size:11px;font-weight:800;transition:background .2s,transform .2s}
+.load-more-button:hover{background:#68452f;transform:translateY(-2px)}
+.load-more-button span{font-size:17px}
+.load-more-note{margin:0;color:var(--muted);font-size:9px}
