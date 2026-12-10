@@ -170,6 +170,7 @@ function productCard(p) {
 function openProductModal(id) {
   const p = productById(id); if (!p) return;
   const current = Number(cart[p.id]) || 0;
+  const related = products.filter(item => item.id !== p.id && ((p.brand && canonicalBrand(item.brand) === canonicalBrand(p.brand)) || (p.category && item.category === p.category))).slice(0,8);
   $("modalContent").innerHTML = `<div class="modal-product">
     <div class="modal-product-image">${p.image ? `<img src="${esc(optimisedImageUrl(p.image, 420))}" alt="${esc(p.name)}" onerror="this.remove()">` : '<span>🍫</span>'}</div>
     <div class="modal-product-copy">
@@ -178,11 +179,14 @@ function openProductModal(id) {
       <p>${esc(p.description || "Contact Global Snack for further product details.")}</p>
       <div class="modal-product-category">${esc(p.category || "Imported treats")}${current ? ` · ${current} pcs already in your enquiry` : ""}</div>
       <div class="modal-actions"><div class="quantity-control"><button data-modal-qty="-1" aria-label="Decrease quantity">−</button><input id="modalQty" inputmode="numeric" type="number" min="1" max="999" value="1" aria-label="Quantity to add"><button data-modal-qty="1" aria-label="Increase quantity">+</button></div><button class="add-button" id="modalAdd" data-modal-add="${esc(p.id)}">Add to enquiry</button></div>
-    </div></div>`;
+    </div></div>
+    <section class="similar-products"><div class="similar-products-heading"><span>KEEP EXPLORING</span><h3>Similar products</h3></div><div class="similar-products-grid">${related.map(item => `<button class="similar-product-card" type="button" data-open-product="${esc(item.id)}"><span class="similar-product-image">${item.image ? `<img src="${esc(optimisedImageUrl(item.image,320))}" alt="" loading="lazy" onerror="this.remove()">` : "🍫"}</span><span class="similar-product-brand">${esc(item.brand || item.category || "GLOBAL SNACK")}</span><strong>${esc(item.name)}</strong></button>`).join("") || '<p class="similar-products-empty">More products coming soon.</p>'}</div></section>`;
+  if (window.location.hash !== `#product=${encodeURIComponent(p.id)}`) history.replaceState(null,"",`#product=${encodeURIComponent(p.id)}`);
   $("productModal").classList.remove("hidden"); $("productModal").setAttribute("aria-hidden","false");
   document.body.classList.add("drawer-open");
 }
 function closeProductModal() {
+  if (window.location.hash.startsWith("#product=")) history.replaceState(null,"",window.location.pathname+window.location.search);
   $("productModal").classList.add("hidden"); $("productModal").setAttribute("aria-hidden","true");
   document.body.classList.remove("drawer-open");
 }
@@ -272,7 +276,22 @@ $("categoryPills").addEventListener("click", event => { const pill=event.target.
 $("menuCategories").addEventListener("click", event => { const button=event.target.closest("[data-menu-category]"); if(button) applyCategory(button.dataset.menuCategory); });
 $("menuBrands").addEventListener("click", event => { const button=event.target.closest("[data-menu-brand]"); if(button) applyBrand(button.dataset.menuBrand); });
 $("menuDrawer").addEventListener("click", event => { if(event.target.closest("[data-menu-close]")) closeDrawer(); });
-["searchInput","categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener(id==="searchInput"?"input":"change",()=>render(true)));
+function renderHeroSearchResults() {
+  const host = $("heroSearchResults");
+  const query = $("searchInput").value.trim().toLowerCase();
+  if (!host) return;
+  if (query.length < 2) { host.classList.add("hidden"); host.innerHTML = ""; return; }
+  const matches = products.filter(p => [p.name,p.brand,p.description,p.category].join(" ").toLowerCase().includes(query)).slice(0,8);
+  host.innerHTML = matches.length ? `<div class="hero-search-results-head"><strong>Matching products</strong><span>${matches.length}${matches.length===8?"+":""} results</span></div><div class="hero-search-results-grid">${matches.map(p => `<button type="button" class="hero-search-result" data-open-product="${esc(p.id)}"><span class="hero-search-result-image">${p.image ? `<img src="${esc(optimisedImageUrl(p.image,220))}" alt="" loading="lazy" onerror="this.remove()">` : "🍫"}</span><span class="hero-search-result-copy"><small>${esc(p.brand || p.category || "GLOBAL SNACK")}</small><strong>${esc(p.name)}</strong><em>View product ↗</em></span></button>`).join("")}</div>` : '<div class="hero-search-no-results">No matching products found. Try another name or brand.</div>';
+  host.classList.remove("hidden");
+}
+$("searchInput").addEventListener("input",()=>{renderHeroSearchResults();render(true);});
+["categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener("change",()=>render(true)));
+document.addEventListener("click",event=>{
+  const productLink=event.target.closest("[data-open-product]");
+  if(productLink){openProductModal(productLink.dataset.openProduct);return;}
+  if(!event.target.closest(".hero-search")) $("heroSearchResults")?.classList.add("hidden");
+});
 $("clearFilters").onclick=$("emptyReset").onclick=resetFilters;
 $("menuOpen").addEventListener("click", event => { event.preventDefault(); openDrawer("menu"); });
 $("menuClose").addEventListener("click", event => { event.preventDefault(); closeDrawer(); });
