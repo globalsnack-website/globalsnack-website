@@ -268,3 +268,12 @@ body{background:var(--paper);color:var(--espresso)}
 .load-more-button:hover{background:#68452f;transform:translateY(-2px)}
 .load-more-button span{font-size:17px}
 .load-more-note{margin:0;color:var(--muted);font-size:9px}
+
+/* Homepage search: make product discovery visible immediately */
+.hero-search{width:min(100%,500px);margin-top:22px;position:relative;z-index:2}
+.hero-search-label{display:block;margin:0 0 8px;color:#e5c797;font-size:9px;font-weight:800;letter-spacing:1.8px}
+.hero-search-box{height:52px;border:1px solid #d8b77e;background:#fffdf9;border-radius:3px;box-shadow:0 8px 24px #140a0640}
+.hero-search-box input{font-size:13px}
+.hero-search-box input::placeholder{color:#9a8c7e}
+.hero-search-box>span{font-size:27px}
+@media(max-width:700px){.hero-search{margin-top:20px}.hero-search-box{height:48px}.hero-search-box input{font-size:12px}}
