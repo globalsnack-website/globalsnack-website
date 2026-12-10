@@ -276,16 +276,38 @@ $("categoryPills").addEventListener("click", event => { const pill=event.target.
 $("menuCategories").addEventListener("click", event => { const button=event.target.closest("[data-menu-category]"); if(button) applyCategory(button.dataset.menuCategory); });
 $("menuBrands").addEventListener("click", event => { const button=event.target.closest("[data-menu-brand]"); if(button) applyBrand(button.dataset.menuBrand); });
 $("menuDrawer").addEventListener("click", event => { if(event.target.closest("[data-menu-close]")) closeDrawer(); });
-function renderHeroSearchResults() {
-  const host = $("heroSearchResults");
-  const query = $("searchInput").value.trim().toLowerCase();
-  if (!host) return;
-  if (query.length < 2) { host.classList.add("hidden"); host.innerHTML = ""; return; }
-  const matches = products.filter(p => [p.name,p.brand,p.description,p.category].join(" ").toLowerCase().includes(query)).slice(0,8);
-  host.innerHTML = matches.length ? `<div class="hero-search-results-head"><strong>Matching products</strong><span>${matches.length}${matches.length===8?"+":""} results</span></div><div class="hero-search-results-grid">${matches.map(p => `<button type="button" class="hero-search-result" data-open-product="${esc(p.id)}"><span class="hero-search-result-image">${p.image ? `<img src="${esc(optimisedImageUrl(p.image,220))}" alt="" loading="lazy" onerror="this.remove()">` : "🍫"}</span><span class="hero-search-result-copy"><small>${esc(p.brand || p.category || "GLOBAL SNACK")}</small><strong>${esc(p.name)}</strong><em>View product ↗</em></span></button>`).join("")}</div>` : '<div class="hero-search-no-results">No matching products found. Try another name or brand.</div>';
+function searchEditDistance(a,b) {
+  const row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){let diagonal=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const above=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,diagonal+(a[i-1]===b[j-1]?0:1));diagonal=above;}}
+  return row[b.length];
+}
+function rankSearchProducts(query) {
+  const terms=query.toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
+  return products.map(p=>{
+    const name=String(p.name||"").toLowerCase(), brand=String(p.brand||"").toLowerCase(), category=String(p.category||"").toLowerCase(), description=String(p.description||"").toLowerCase();
+    const haystack=[name,brand,category,description].join(" "), nameTokens=name.split(/[^a-z0-9]+/).filter(Boolean), allTokens=haystack.split(/[^a-z0-9]+/).filter(Boolean);
+    let score=name.includes(query)?100:(haystack.includes(query)?65:0), closeTokens=0, rejected=false;
+    for(const term of terms){
+      if(allTokens.includes(term)){score+=18;continue;}
+      if(term.length<3){rejected=true;break;}
+      let best=Infinity; const candidates=nameTokens.concat(brand.split(/[^a-z0-9]+/).filter(Boolean));
+      for(const token of candidates){if(Math.abs(token.length-term.length)>2)continue;best=Math.min(best,searchEditDistance(term,token));}
+      const allowed=term.length>=7?2:1;
+      if(best<=allowed){score+=Math.max(4,13-best*4);closeTokens++;}else{rejected=true;break;}
+    }
+    if(rejected)return null;if(name.startsWith(terms[0]||""))score+=8;return {product:p,score,closeTokens};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.product.name.localeCompare(b.product.name)).slice(0,12);
+}
+function renderHeroSearchResults(){
+  const host=$("heroSearchResults"), query=$("searchInput").value.trim().toLowerCase();if(!host)return;
+  if(query.length<2){host.classList.add("hidden");host.innerHTML="";return;}
+  const ranked=rankSearchProducts(query), matches=ranked.map(item=>item.product), fuzzy=ranked.some(item=>item.closeTokens>0);
+  const heading=fuzzy?"Closest spelling matches":"Matching products", intro=fuzzy?"We found products with similar names":"Products matching your search";
+  host.innerHTML=matches.length? '<div class="hero-search-results-head"><div><strong>'+heading+'</strong><small>'+intro+'</small></div><span>'+matches.length+(matches.length===12?"+":"")+' results</span></div><div class="hero-search-results-grid">'+matches.map(p=>'<button type="button" class="hero-search-result" data-open-product="'+esc(p.id)+'"><span class="hero-search-result-image">'+(p.image?'<img src="'+esc(optimisedImageUrl(p.image,220))+'" alt="" loading="lazy" onerror="this.remove()">':"🍫")+'</span><span class="hero-search-result-copy"><small>'+esc(p.brand||p.category||"GLOBAL SNACK")+'</small><strong>'+esc(p.name)+'</strong><em>View product ↗</em></span></button>').join("")+'</div>' : '<div class="hero-search-no-results"><strong>No close match yet.</strong><br>Try a shorter product name or check one word in your search.</div>';
   host.classList.remove("hidden");
 }
 $("searchInput").addEventListener("input",()=>{renderHeroSearchResults();render(true);});
+$("searchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();const first=$("heroSearchResults").querySelector("[data-open-product]");if(first){openProductModal(first.dataset.openProduct);$("heroSearchResults").classList.add("hidden");}}if(event.key==="Escape")$("heroSearchResults").classList.add("hidden");});
 ["categoryFilter","brandFilter","sortFilter"].forEach(id => $(id).addEventListener("change",()=>render(true)));
 document.addEventListener("click",event=>{
   const productLink=event.target.closest("[data-open-product]");
